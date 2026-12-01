@@ -233,20 +233,20 @@ function generateGridSliceform(positions, bounds, params, minSlotLen) {
   }
 
   const slices = [];
-  const liftHeight = Math.max(bounds.sizeY * 0.85, 60);
+  const liftHeight = bounds.sizeY * 1.35 + 25;
 
   for (const item of setA) {
     const finalMp = safeDifference(item.mp, item.slots);
     const id = `A-${String(item.idx + 1).padStart(2, "0")}`;
-    // Explode lifts Set A straight up along +Y out of Set B's slots
-    const explodeDir = [item.nx * item.d * 0.25, liftHeight, item.nz * item.d * 0.25];
+    // Explode lifts Set A clear above Set B's slots and fans slices apart
+    const explodeDir = [item.nx * item.d * 0.7, liftHeight, item.nz * item.d * 0.7];
     slices.push(...splitIslands(id, "A", finalMp, item.basis, explodeDir));
   }
 
   for (const item of setB) {
     const finalMp = safeDifference(item.mp, item.slots);
     const id = `B-${String(item.idx + 1).padStart(2, "0")}`;
-    const explodeDir = [item.nx * item.d * 0.35, 0, item.nz * item.d * 0.35];
+    const explodeDir = [item.nx * item.d * 0.7, 0, item.nz * item.d * 0.7];
     slices.push(...splitIslands(id, "B", finalMp, item.basis, explodeDir));
   }
 
@@ -333,18 +333,19 @@ function generateRadialSliceform(positions, bounds, params, halfSlot, minSlotLen
 
   const slices = [];
   const cy = (bounds.minY + bounds.maxY) * 0.5;
+  const radialSpread = Math.max(bounds.sizeX, bounds.sizeZ) * 0.55 + 30;
 
   for (const fin of fins) {
     const finalMp = safeDifference(fin.mp, fin.slots);
     const id = `R-${String(fin.idx + 1).padStart(2, "0")}`;
-    const explodeDir = [fin.ct * 45, 0, fin.st * 45];
+    const explodeDir = [fin.ct * radialSpread, 0, fin.st * radialSpread];
     slices.push(...splitIslands(id, "R", finalMp, fin.basis, explodeDir));
   }
 
   for (const ring of rings) {
     const finalMp = safeDifference(ring.mp, ring.slots);
     const id = `Y-${String(ring.idx + 1).padStart(2, "0")}`;
-    const explodeDir = [0, (ring.y - cy) * 1.4, 0];
+    const explodeDir = [0, (ring.y - cy) * 2.2, 0];
     slices.push(...splitIslands(id, "Y", finalMp, ring.basis, explodeDir));
   }
 
