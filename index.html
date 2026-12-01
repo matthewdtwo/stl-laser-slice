@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>LaserSlice 3D — Wireframe STL Laser-Cut Slicer</title>
+  <link rel="stylesheet" href="styles.css?v=3" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "polygon-clipping": "https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/+esm"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+            <path d="M2 17l10 5 10-5"/>
+            <path d="M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <div>
+          <h1>LaserSlice 3D</h1>
+          <span class="subtitle">STL to Interlocking Wireframe Laser-Cut Slices</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <label class="btn btn-primary" for="stlFileInput">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          Upload STL
+        </label>
+        <input id="stlFileInput" type="file" accept=".stl" hidden />
+
+        <div class="select-wrap">
+          <select id="sampleSelect" aria-label="Load sample 3D model">
+            <option value="torus">Sample: Torus</option>
+            <option value="sphere">Sample: Geodesic Sphere</option>
+            <option value="vase">Sample: Twisted Vase</option>
+            <option value="star">Sample: 3D Star</option>
+          </select>
+        </div>
+
+        <div class="divider-v"></div>
+
+        <button id="exportSvgBtn" class="btn btn-accent" title="Download 2D laser-cut SVG">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Export SVG
+        </button>
+        <button id="exportDxfBtn" class="btn btn-secondary" title="Download 2D laser-cut DXF">
+          Export DXF
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <div class="workspace">
+      <!-- Left Control Panel -->
+      <aside class="sidebar" id="sidebarPanel">
+        <!-- Model Info & Scale -->
+        <section class="panel-section">
+          <div class="section-header">
+            <h2>Model &amp; Size</h2>
+            <span id="modelMeta" class="badge">0 tris</span>
+          </div>
+
+          <div class="stats-grid" id="dimReadout">
+            <div class="stat-box"><span>W (X)</span><strong id="dimX">—</strong></div>
+            <div class="stat-box"><span>H (Y)</span><strong id="dimY">—</strong></div>
+            <div class="stat-box"><span>D (Z)</span><strong id="dimZ">—</strong></div>
+          </div>
+
+          <div class="control-row">
+            <label for="targetHeight">Target Height (mm)</label>
+            <div class="input-with-unit">
+              <input id="targetHeight" type="number" min="20" max="1000" step="5" value="140" />
+              <span>mm</span>
+            </div>
+          </div>
+
+          <div class="control-row">
+            <label>Rotate 90°</label>
+            <div class="btn-group">
+              <button class="btn btn-sm" data-rot="x">X +90°</button>
+              <button class="btn btn-sm" data-rot="y">Y +90°</button>
+              <button class="btn btn-sm" data-rot="z">Z +90°</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Slicing Mode -->
+        <section class="panel-section">
+          <div class="section-header">
+            <h2>Sliceform Mode</h2>
+          </div>
+
+          <div class="mode-cards" id="modeSelector">
+            <button class="mode-card active" data-mode="grid">
+              <strong>Sliceform Grid</strong>
+              <span>Interlocking A + B ribs</span>
+            </button>
+            <button class="mode-card" data-mode="radial">
+              <strong>Radial Sliceform</strong>
+              <span>Starburst fins &amp; rings</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Material & Slice Counts -->
+        <section class="panel-section">
+          <div class="section-header">
+            <h2>Material &amp; Slices</h2>
+          </div>
+
+          <div class="control-row">
+            <label for="materialThickness">Material Thickness</label>
+            <div class="input-with-unit">
+              <input id="materialThickness" type="number" min="0.5" max="20" step="0.1" value="3.0" />
+              <span>mm</span>
+            </div>
+          </div>
+          <div class="preset-chips" id="thicknessPresets">
+            <button class="chip" data-val="1.5">1.5mm Card</button>
+            <button class="chip active" data-val="3.0">3mm Ply</button>
+            <button class="chip" data-val="4.0">4mm</button>
+            <button class="chip" data-val="6.0">6mm</button>
+          </div>
+
+          <div class="control-row">
+            <label for="kerfInput" title="Laser beam width subtracted from slot width for snug press-fit">Laser Kerf Comp.</label>
+            <div class="input-with-unit">
+              <input id="kerfInput" type="number" min="0" max="1" step="0.02" value="0.15" />
+              <span>mm</span>
+            </div>
+          </div>
+
+          <!-- Grid Sliceform controls -->
+          <div id="gridControls">
+            <div class="slider-row">
+              <div class="slider-label">
+                <label for="aSlices">Set A Slices</label>
+                <span id="aSlicesVal" class="mono">8</span>
+              </div>
+              <input id="aSlices" type="range" min="2" max="24" value="8" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-label">
+                <label for="bSlices">Set B Slices</label>
+                <span id="bSlicesVal" class="mono">8</span>
+              </div>
+              <input id="bSlices" type="range" min="2" max="24" value="8" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-label">
+                <label for="crossAngle">Cross Angle</label>
+                <span id="crossAngleVal" class="mono">90°</span>
+              </div>
+              <input id="crossAngle" type="range" min="30" max="90" step="5" value="90" />
+            </div>
+          </div>
+
+          <!-- Radial controls -->
+          <div id="radialControls" class="hidden">
+            <div class="slider-row">
+              <div class="slider-label">
+                <label for="radialFins">Radial Fins</label>
+                <span id="radialFinsVal" class="mono">10</span>
+              </div>
+              <input id="radialFins" type="range" min="4" max="24" step="2" value="10" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-label">
+                <label for="radialRings">Horizontal Rings</label>
+                <span id="radialRingsVal" class="mono">4</span>
+              </div>
+              <input id="radialRings" type="range" min="2" max="12" value="4" />
+            </div>
+            <div class="control-row">
+              <label for="radialCore">Center Gap Radius</label>
+              <div class="input-with-unit">
+                <input id="radialCore" type="number" min="2" max="50" step="1" value="8" />
+                <span>mm</span>
+              </div>
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input id="hollowRibs" type="checkbox" />
+            <span>Hollow rib interiors (open frame)</span>
+          </label>
+          <div id="ribWidthRow" class="control-row hidden">
+            <label for="ribWidth">Rib Frame Width</label>
+            <div class="input-with-unit">
+              <input id="ribWidth" type="number" min="3" max="30" step="1" value="8" />
+              <span>mm</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Laser Sheet Packing -->
+        <section class="panel-section">
+          <div class="section-header">
+            <h2>Laser Bed &amp; Packing</h2>
+          </div>
+
+          <div class="control-row">
+            <label for="sheetPreset">Bed Preset</label>
+            <select id="sheetPreset">
+              <option value="300x200">K40 (300 × 200 mm)</option>
+              <option value="500x300">Glowforge (500 × 300 mm)</option>
+              <option value="600x400" selected>Medium (600 × 400 mm)</option>
+              <option value="900x600">Large (900 × 600 mm)</option>
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+
+          <div class="two-col">
+            <div class="control-row">
+              <label for="sheetWidth">Width (mm)</label>
+              <input id="sheetWidth" type="number" min="100" max="3000" step="10" value="600" />
+            </div>
+            <div class="control-row">
+              <label for="sheetHeight">Height (mm)</label>
+              <input id="sheetHeight" type="number" min="100" max="3000" step="10" value="400" />
+            </div>
+          </div>
+
+          <div class="control-row">
+            <label for="partSpacing">Part Spacing</label>
+            <div class="input-with-unit">
+              <input id="partSpacing" type="number" min="1" max="20" step="0.5" value="4" />
+              <span>mm</span>
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input id="engraveLabels" type="checkbox" checked />
+            <span>Engrave part IDs (blue layer)</span>
+          </label>
+        </section>
+      </aside>
+
+      <!-- Dual Viewport: 3D Assembly + 2D Laser Sheets -->
+      <main class="viewports mobile-active" id="viewportsMain">
+        <!-- 3D Viewport -->
+        <section class="viewport-pane mobile-active" id="pane3d">
+          <div class="pane-toolbar">
+            <div class="pane-title">
+              <span class="dot dot-cyan"></span>
+              3D Wireframe Assembly
+            </div>
+            <div class="toolbar-controls">
+              <label class="inline-slider">
+                <span>Explode</span>
+                <input id="explodeSlider" type="range" min="0" max="1" step="0.01" value="0" />
+              </label>
+              <label class="checkbox-inline">
+                <input id="showGhostMesh" type="checkbox" checked />
+                <span>STL Ghost</span>
+              </label>
+              <button id="resetCamBtn" class="btn btn-xs">Reset View</button>
+            </div>
+          </div>
+          <div id="canvas3dHost" class="canvas-host">
+            <div id="dropOverlay" class="drop-overlay hidden">
+              <div class="drop-box">Drop STL file here</div>
+            </div>
+          </div>
+          <div class="pane-footer">
+            <span id="assemblyStatus">Ready</span>
+            <span class="hint">Drag: Orbit · Right-drag: Pan · Scroll: Zoom · Click slice to inspect</span>
+          </div>
+        </section>
+
+        <!-- 2D Sheet Viewport -->
+        <section class="viewport-pane" id="pane2d">
+          <div class="pane-toolbar">
+            <div class="pane-title">
+              <span class="dot dot-orange"></span>
+              2D Laser Cut Sheets
+            </div>
+            <div class="sheet-tabs" id="sheetTabs"></div>
+            <div class="toolbar-controls">
+              <button id="fitSheetBtn" class="btn btn-xs">Fit Sheet</button>
+            </div>
+          </div>
+          <div id="canvas2dHost" class="canvas-host svg-host"></div>
+          <div class="pane-footer">
+            <span id="sheetStats">0 parts · 0 sheets</span>
+            <span class="legend">
+              <i class="swatch swatch-cut"></i> Cut
+              <i class="swatch swatch-engrave"></i> Engrave
+            </span>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Tab Bar -->
+    <nav class="mobile-tabs" id="mobileTabs" aria-label="Mobile view switcher">
+      <button class="mobile-tab active" data-tab="3d">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+        </svg>
+        <span>3D View</span>
+      </button>
+      <button class="mobile-tab" data-tab="2d">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>
+        </svg>
+        <span>2D Sheets</span>
+      </button>
+      <button class="mobile-tab" data-tab="controls">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        <span>Controls</span>
+      </button>
+    </nav>
+  </div>
+
+  <script type="module" src="js/app.js?v=3"></script>
+</body>
+</html>
